@@ -1,4 +1,4 @@
-name: Deploy to Railway
+name: CI (tests before Railway deploy)
 
 on:
   push:
@@ -30,11 +30,5 @@ jobs:
       - name: Run tests
         run: dotnet test myWebApi1.UnitTests/myWebApi1.UnitTests.csproj --configuration Release --no-build --verbosity normal
 
-      # Наступні кроки виконуються, лише якщо всі тести пройшли.
-      - name: Install Railway CLI
-        run: npm i -g @railway/cli
-
-      - name: Deploy to Railway
-        run: railway up --service ${{ secrets.RAILWAY_SERVICE_ID }} --ci
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      # Розгортання виконує Railway: сервіс під'єднано до цього репозиторію з увімкненим
+      # Wait for CI, тому Railway починає збірку лише після успішного завершення цього workflow.
