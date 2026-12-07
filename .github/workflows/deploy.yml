@@ -1,0 +1,40 @@
+name: Deploy to Railway
+
+on:
+  push:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      # Mongo2Go не працює на Ubuntu 22.04/24.04, тому в CI запускаються лише unit-тести.
+      - name: Restore dependencies
+        run: dotnet restore myWebApi1.UnitTests/myWebApi1.UnitTests.csproj
+
+      - name: Build
+        run: dotnet build myWebApi1.UnitTests/myWebApi1.UnitTests.csproj --configuration Release --no-restore
+
+      - name: Run tests
+        run: dotnet test myWebApi1.UnitTests/myWebApi1.UnitTests.csproj --configuration Release --no-build --verbosity normal
+
+      # Наступні кроки виконуються, лише якщо всі тести пройшли.
+      - name: Install Railway CLI
+        run: npm i -g @railway/cli
+
+      - name: Deploy to Railway
+        run: railway up --service ${{ secrets.RAILWAY_SERVICE_ID }} --ci
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
