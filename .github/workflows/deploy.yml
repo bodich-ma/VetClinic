@@ -1,11 +1,12 @@
-name: CI (tests before Railway deploy)
+name: CI/CD (tests, then deploy to Railway)
 
 on:
   push:
     branches: [ "main" ]
 
+# contents: write потрібен, щоб після тестів оновити гілку production.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   deploy:
@@ -30,5 +31,7 @@ jobs:
       - name: Run tests
         run: dotnet test myWebApi1.UnitTests/myWebApi1.UnitTests.csproj --configuration Release --no-build --verbosity normal
 
-      # Розгортання виконує Railway: сервіс під'єднано до цього репозиторію з увімкненим
-      # Wait for CI, тому Railway починає збірку лише після успішного завершення цього workflow.
+      # Виконується, лише якщо всі тести пройшли. Railway стежить за гілкою production
+      # і розгортає кожен коміт, що в неї потрапляє.
+      - name: Deploy to Railway (promote to production branch)
+        run: git push origin HEAD:refs/heads/production --force
