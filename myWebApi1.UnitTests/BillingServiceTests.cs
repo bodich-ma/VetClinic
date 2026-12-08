@@ -46,7 +46,7 @@ public class BillingServiceTests
 
     // ---------- GenerateInvoiceAsync ----------
     [Theory]
-    [InlineData(false, 0, 999)]   // 500 + 250 + 2 * 45
+    [InlineData(false, 0, 840)]   // 500 + 250 + 2 * 45
     [InlineData(true, 100, 740)]  // знижка 20% лише на консультацію
     public async Task GenerateInvoiceAsync_CompletedEntry_CalculatesTotalAndDiscount(bool isSocial, decimal discount, decimal total)
     {
