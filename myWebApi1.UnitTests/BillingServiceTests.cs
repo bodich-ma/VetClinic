@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using myWebApi1.DTOs;
@@ -25,7 +25,7 @@ public class BillingServiceTests
     {
         Id = EntryId, PetId = PetId, VeterinarianId = VetId, Status = AppointmentStatus.Completed
     };
-    private readonly Pet _pet = new() { Id = PetId, Name = "Р‘Р°СЂСЃРёРє", OwnerName = "РћР»РµРЅР°", Species = "РљС–С‚", Breed = "РЎС–Р°РјСЃСЊРєР°" };
+    private readonly Pet _pet = new() { Id = PetId, Name = "Барсик", OwnerName = "Олена", Species = "Кіт", Breed = "Сіамська" };
 
     public BillingServiceTests()
     {
@@ -37,7 +37,7 @@ public class BillingServiceTests
         _entries.Setup(r => r.UpdateAsync(EntryId, It.IsAny<MedicalCardEntry>())).ReturnsAsync(true);
         _pets.Setup(r => r.GetByIdAsync(PetId)).ReturnsAsync(_pet);
         _vets.Setup(r => r.GetByIdAsync(VetId)).ReturnsAsync(
-            new Veterinarian { Id = VetId, FullName = "Р†РІР°РЅ РџРµС‚СЂРµРЅРєРѕ", Specialization = "РҐС–СЂСѓСЂРі", ConsultationPrice = 500m });
+            new Veterinarian { Id = VetId, FullName = "Іван Петренко", Specialization = "Хірург", ConsultationPrice = 500m });
         SetupStock(vaccine: 5, medicine: 10);
         _medications.Setup(r => r.TryWriteOffAsync(It.IsAny<string>(), It.IsAny<int>())).ReturnsAsync(true);
 
@@ -47,7 +47,7 @@ public class BillingServiceTests
     // ---------- GenerateInvoiceAsync ----------
     [Theory]
     [InlineData(false, 0, 999)]   // 500 + 250 + 2 * 45
-    [InlineData(true, 100, 740)]  // Р·РЅРёР¶РєР° 20% Р»РёС€Рµ РЅР° РєРѕРЅСЃСѓР»СЊС‚Р°С†С–СЋ
+    [InlineData(true, 100, 740)]  // знижка 20% лише на консультацію
     public async Task GenerateInvoiceAsync_CompletedEntry_CalculatesTotalAndDiscount(bool isSocial, decimal discount, decimal total)
     {
         // Arrange
@@ -83,7 +83,7 @@ public class BillingServiceTests
     public async Task GenerateInvoiceAsync_PaymentConfirmed_MarksPaidAndReturnsStatement()
     {
         // Arrange
-        _entry.Recommendations = "РЎРїРѕРєС–Р№ 3 РґРЅС–";
+        _entry.Recommendations = "Спокій 3 дні";
         var request = CreateRequest();
         request.PaymentConfirmed = true;
 
@@ -94,7 +94,7 @@ public class BillingServiceTests
         Assert.Equal(AppointmentStatus.Paid, _entry.Status);
         Assert.NotNull(result.Statement);
         Assert.Equal(Now.UtcDateTime, result.Statement.PaidAt);
-        Assert.Equal("РЎРїРѕРєС–Р№ 3 РґРЅС–", result.Statement.Recommendations);
+        Assert.Equal("Спокій 3 дні", result.Statement.Recommendations);
     }
 
     [Fact]
@@ -149,14 +149,14 @@ public class BillingServiceTests
             () => _service.GenerateInvoiceAsync(EntryId, CreateRequest()));
 
         // Assert
-        Assert.Contains("РїРѕС‚СЂС–Р±РЅРѕ 2, РЅР° СЃРєР»Р°РґС– 1", exception.Message);
+        Assert.Contains("потрібно 2, на складі 1", exception.Message);
         VerifyNothingSaved();
     }
 
     [Fact]
     public async Task GenerateInvoiceAsync_SecondWriteOffFails_RestocksFirstItem()
     {
-        // Arrange: РјС–Р¶ РїРµСЂРµРІС–СЂРєРѕСЋ Р·Р°Р»РёС€РєСѓ С‚Р° СЃРїРёСЃР°РЅРЅСЏРј РІР°РєС†РёРЅСѓ Р·Р°Р±СЂР°РІ С–РЅС€РёР№ Р·Р°РїРёС‚
+        // Arrange: між перевіркою залишку та списанням вакцину забрав інший запит
         _entry.Vaccination = new VaccinationRecord { VaccineId = VaccineId };
         _medications.Setup(r => r.TryWriteOffAsync(VaccineId, 1)).ReturnsAsync(false);
 
@@ -202,13 +202,13 @@ public class BillingServiceTests
         // Act
         var result = await _service.GetRevenueStatisticsAsync(from, to);
 
-        // Assert: Сѓ vet-1 СЃСѓРјР° 1200, Сѓ vet-2 вЂ“ 800
+        // Assert: у vet-1 сума 1200, у vet-2 – 800
         Assert.Equal(3, result.PaidInvoices);
         Assert.Equal(2000m, result.TotalRevenue);
         Assert.Equal(666.67m, result.AverageInvoice);
         Assert.Equal(800m, result.MaxInvoice);
         Assert.Equal(150m, result.TotalDiscount);
-        Assert.Equal("Р†РІР°РЅ РџРµС‚СЂРµРЅРєРѕ", result.TopVeterinarian);
+        Assert.Equal("Іван Петренко", result.TopVeterinarian);
         _entries.Verify(r => r.GetPaidAsync(from, to), Times.Once);
     }
 
@@ -244,10 +244,10 @@ public class BillingServiceTests
         _entries.Verify(r => r.GetPaidAsync(It.IsAny<DateTime>(), It.IsAny<DateTime>()), Times.Never);
     }
 
-    // ---------- Р”РѕРїРѕРјС–Р¶РЅС– РјРµС‚РѕРґРё ----------
+    // ---------- Допоміжні методи ----------
     private static GenerateInvoiceRequestDto CreateRequest() => new()
     {
-        Procedures = [new ProcedureItemDto { Name = "РЈР—Р”", Cost = 250m }],
+        Procedures = [new ProcedureItemDto { Name = "УЗД", Cost = 250m }],
         Medications = [new MedicationUsageDto { MedicationId = MedicineId, Quantity = 2 }]
     };
 
@@ -263,7 +263,7 @@ public class BillingServiceTests
         Medication[] stock =
         [
             new() { Id = VaccineId, Name = "Rabisin", Kind = MedicationKind.Vaccine, UnitPrice = 280m, QuantityInStock = vaccine },
-            new() { Id = MedicineId, Name = "РђРјРѕРєСЃРёС†РёР»С–РЅ", UnitPrice = 45m, QuantityInStock = medicine }
+            new() { Id = MedicineId, Name = "Амоксицилін", UnitPrice = 45m, QuantityInStock = medicine }
         ];
         _medications.Setup(r => r.GetByIdsAsync(It.IsAny<IEnumerable<string>>()))
             .ReturnsAsync((IEnumerable<string> ids) => stock.Where(m => ids.Contains(m.Id)).ToList());
